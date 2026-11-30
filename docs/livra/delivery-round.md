@@ -2,12 +2,6 @@
 
 [← Back to Livra integration guide](README.md)
 
-> **Staging only for now.** [Mission Status](partner-mission-status.md),
-> [Validation](partner-validation.md) and the new `return` rules described here are live on
-> **staging** (`https://staging.livra.mofavo.com`) for you to build and test against. They
-> are not in production yet: we will tell you when they are. Until then, production has
-> [Last Mile](partner-last-mile.md) only, with its current `deliver`, `return` and `retry`.
-
 Read this page first. It explains **one driver's round**, from the depot to the customer and
 back, and which of the three APIs you call at each moment. Each API then has its own page
 with every field and error.
@@ -223,7 +217,7 @@ webhooks and the customer SMS still go out.
 
 ## 8. Before you go live
 
-- [ ] On **staging**: one full round with all three APIs, until the sheet closes by itself.
+- [ ] On **staging** first: one full round with all three APIs, until the sheet closes by itself.
 - [ ] Your driver app sends each result to Mission Status **as it happens**, with `at`.
 - [ ] Every parcel the driver brings back gets Validation `return`, after its result, with
       the right `cancelled` button.

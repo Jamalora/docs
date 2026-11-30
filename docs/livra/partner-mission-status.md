@@ -2,9 +2,6 @@
 
 [← Back to Livra integration guide](README.md)
 
-> **Staging only for now.** Live on `https://staging.livra.mofavo.com/partner_mission_status`
-> for you to build and test against. It is not in production yet: we will tell you when it is.
-
 This page is for **delivery partners**. It explains one endpoint:
 `POST /partner_mission_status`: what your **driver records at each customer**, sent as it
 happens. Each result does exactly what the same button does in our own driver app: the
@@ -54,8 +51,8 @@ the same sheet.
 
 ## 2. The request
 
-- **URL (staging):** `https://staging.livra.mofavo.com/partner_mission_status`
-- **URL (production, when live):** `https://livra.mofavo.com/partner_mission_status`
+- **URL (production):** `https://livra.mofavo.com/partner_mission_status`
+- **URL (staging, for testing):** `https://staging.livra.mofavo.com/partner_mission_status`
 - **Method:** `POST`
 - **Headers:** `Content-Type: application/json`, `x-api-key`, `x-signature`: exactly as
   [Last Mile](partner-last-mile.md#4-how-to-build-x-signature) (sign the exact body you send).
