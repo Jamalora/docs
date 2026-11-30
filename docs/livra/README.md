@@ -16,12 +16,12 @@ This document describes how to call Livra integration endpoints from your app.
 - [Transfers Between Depots (delivery partners)](partner-transfers.md)
 - [Get Order (delivery partners)](partner-get-order.md)
 - [Merchant Settlement (delivery partners)](partner-merchant-settlement.md)
-- [Driver Settlement (delivery partners)](partner-driver-settlement.md) (staging only for now)
+- [Driver Settlement (delivery partners)](partner-driver-settlement.md)
 - [Returns (delivery partners)](partner-return.md)
-- [Delivery Round (delivery partners)](delivery-round.md): **start here** for Last Mile, Mission Status and Validation: who calls what, when (staging only for now)
+- [Delivery Round (delivery partners)](delivery-round.md): **start here** for Last Mile, Mission Status and Validation: who calls what, when
 - [Last Mile (delivery partners)](partner-last-mile.md)
-  - [Validation (delivery partners)](partner-validation.md): where its orders go, and what the driver brings back (staging only for now)
-  - [Mission Status (delivery partners)](partner-mission-status.md): what the driver records at the customer: delivered, unreachable, postponed, refused… (staging only for now)
+  - [Validation (delivery partners)](partner-validation.md): where its orders go, and what the driver brings back
+  - [Mission Status (delivery partners)](partner-mission-status.md): what the driver records at the customer: delivered, unreachable, postponed, refused…
 - [Drivers and Employees (delivery partners)](partner-staff.md) (staging only for now)
 
 > **Are you a delivery partner working with your own depots?**
@@ -32,14 +32,13 @@ This document describes how to call Livra integration endpoints from your app.
 > (status, dates, and the slip hash for printing),
 > [Merchant Settlement](partner-merchant-settlement.md) to record a merchant settlement you
 > already paid on your platform, [Driver Settlement](partner-driver-settlement.md) to record a
-> driver's cash handover or fee payout done in your tool (on staging now, for testing), [Returns](partner-return.md) to keep your return
+> driver's cash handover or fee payout done in your tool, [Returns](partner-return.md) to keep your return
 > sheets (parcels going back to their merchant) in sync, and, for your drivers' rounds
 > (start with [Delivery Round](delivery-round.md)): [Last Mile](partner-last-mile.md) to keep
 > their delivery sheets in sync up to the moment they collect the parcels,
 > [Mission Status](partner-mission-status.md) for what the driver records at each customer, and
 > [Validation](partner-validation.md) to decide where an order goes (back to the merchant
-> or to the customer again) and take back what a driver brings back (these two on staging now,
-> for testing).
+> or to the customer again) and take back what a driver brings back.
 > To create your drivers and employees on our side and get the ids those endpoints need, use
 > [Drivers and Employees](partner-staff.md) (on staging now, for testing).
 > To change a merchant you created (information, sender, fees, retenue), use

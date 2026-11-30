@@ -12,14 +12,7 @@ orders show the right status and the merchant sees them go out.
 
 Each sheet is found by **your own `reference`**. You never store an id of ours.
 
-> **Staging only for now:** [Mission Status](partner-mission-status.md), [Validation](partner-validation.md)
-> and the new `return` rules on this page (the driver's result first, `cancelled` = the scan
-> button) are on staging (`https://staging.livra.mofavo.com`) for testing. **In production
-> today**, `return` still works the old way (`"cancelled": true` = the customer refused, it
-> goes back to the merchant; `false` = another attempt; no driver result needed), and
-> `deliver` and `retry` work as described. We will tell you when the new rules are live.
->
-> **`return`, `deliver` and `retry` are deprecated** once they are: `return` and `retry` move
+> **`return`, `deliver` and `retry` are deprecated:** `return` and `retry` move
 > to [Validation](partner-validation.md), `deliver` to [Mission Status](partner-mission-status.md).
 > They still work until you have switched.
 
@@ -299,8 +292,7 @@ is refused with `400 invalid_payload`.)
 ### `return`
 
 > **Deprecated:** send it to [Validation](partner-validation.md) instead, with the same body.
-> This action still works the same way until you have switched. *The rules below are the new
-> ones, on staging only for now; see the note at the top of this page for production.*
+> This action still works the same way until you have switched.
 
 ```json
 {

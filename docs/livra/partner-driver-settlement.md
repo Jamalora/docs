@@ -2,9 +2,6 @@
 
 [← Back to Livra integration guide](README.md)
 
-> **Available on staging now, for testing.** Production comes after your tests: we will
-> tell you when it is live. Until then, call the staging URL below.
-
 This page is for **delivery partners**. It explains one endpoint:
 `POST /partner_driver_settlement`, which records a driver settlement **you already did in
 your own tool**.
@@ -76,8 +73,8 @@ You also need, for each settlement:
 
 ## 2. The request
 
-- **URL (staging):** `https://staging.livra.mofavo.com/partner_driver_settlement`
-- **URL (production, once live):** `https://livra.mofavo.com/partner_driver_settlement`
+- **URL (production):** `https://livra.mofavo.com/partner_driver_settlement`
+- **URL (staging, for testing):** `https://staging.livra.mofavo.com/partner_driver_settlement`
 - **Method:** `POST`
 
 > Staging has its own key and secret (ask `ops@mofavo.com`). Your production key doesn't
@@ -205,7 +202,7 @@ signature fails with `401 Invalid signature`.
 
 ## 5. Copy-paste examples
 
-These call **staging**. Once the endpoint is live, change the host to `livra.mofavo.com`.
+These call **staging**, to test with. In production, use the host `livra.mofavo.com`.
 
 ### curl
 
