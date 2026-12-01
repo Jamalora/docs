@@ -168,6 +168,10 @@ gross = cash collected
 net   = gross − the driver's fees
 ```
 
+**Rounding.** We add the amounts **exactly** (to the millime, so 3-decimal amounts are
+fine) and round half up to the cent **once**, at the end. The order of the lines never
+changes the total. Do the same on your side, and don't round each line before adding.
+
 - **`settle`** uses the driver's fees as they are **now** in Dentex (an old delivery whose
   fee was already marked paid keeps the fee of that day).
 - **`pay_fees`** uses, for each delivery, the fee that was in force **when its cash was
