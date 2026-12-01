@@ -265,7 +265,7 @@ Until the order is **delivered, returned or cancelled**, you can correct where i
 - The API checks the order on **every call**. The order counts as finished when its status says so (`delivered`, `exchange-complete`, `returned`, `exchange-returned`, `cancelled`) **or** when it has a delivery, return or cancellation date. A finished order is refused with **400** `order_already_delivered`, `order_already_returned` or `order_cancelled`, with its `orderStatus`, and nothing changes. A finished status picks the code; otherwise delivery, then return, then cancellation date (an order cancelled after pickup and then returned is `order_already_returned`).
 - The same checks as Create Order: `primaryPhone`, `primaryCity` and `primaryState` can't be empty, and `size` must be one of the four sizes.
 - **The governorate (`primaryState`) can't change while the parcel is `inTransit`**: the parcel is on the road to the old governorate's depot and would not be re-routed. Such an update is refused with **400** `governorate_change_in_transit` (with `orderStatus`), and nothing changes; send it again once the parcel is `inDepot`. Sending the same governorate again is fine, even in another case, accent or spacing (`"tunis"` for `"Tunis"`): it's not a change and the stored value is kept.
-- After the pickup it needs a **delivery partner's key** (Livra's), and reaches only that partner's orders. Orders made in the merchant app, and orders handed over to another delivery partner (outsourced), are refused (`order_managed_in_merchant_app`, `order_outsourced`).
+- After the pickup it needs a **delivery partner's key** (Livra's), and reaches only that partner's orders. Orders handed over to another delivery partner (outsourced) are refused (`order_outsourced`). Orders made in the merchant app are treated like any other.
 - You can send these fields together with an exchange switch. Any other field after the pickup (name, amount, products, instructions, …) is still rejected with `order_update_not_permitted`.
 - The order's history shows each change (the size as the order type), who made it, when, and the order's status at that moment.
 - **The slip on the parcel becomes outdated** when the address or a phone changes: they are part of the slip hash. The response carries the new `hash`; the next depot scan of the old slip asks for a reprint. `size` is not part of the hash.
@@ -325,7 +325,7 @@ What each case does:
 | `returned` | `declined` | `exchange-returned` now (same return fee). |
 
 - It needs a **delivery partner's key** (Livra's), and reaches only that partner's orders. With any other key, an order past its pickup is refused with `order_update_not_permitted`, as before.
-- Orders made in the merchant app, and orders handed over to another delivery partner (outsourced), can't be changed this way.
+- Orders handed over to another delivery partner (outsourced) can't be changed this way. Orders made in the merchant app can.
 - After the pickup only `isExchange`, `productsToRetrieve`, `exchangeOutcome`, `itemsAt` and `depotId` are accepted, besides the address, phones and size (see [above](#update-address-phones-and-size-after-pickup)). Any other field is rejected with `order_update_not_permitted`, and nothing changes.
 - `productsToRetrieve` lists what the customer gives back. Without it, one `unknown` product. Before the door, on an order that is already an exchange, sending it replaces the list.
 - An order whose fee is already paid (settled with Livra, or paid to the merchant) can't be corrected: `order_already_settled`.
@@ -352,14 +352,13 @@ What each case does:
   - `exchange_outcome_not_possible`: `happened` on an order that never reached the customer (on its way back, or returned).
   - `depot_not_found`: `depotId` isn't one of your depots.
   - `order_cancelled`: the order is cancelled (by status or cancellation date).
-  - `order_managed_in_merchant_app`: the order was made in the merchant app.
   - `order_outsourced`: the order has been handed over to another delivery partner.
   - `governorate_change_in_transit`: a new `primaryState` while the parcel is `inTransit`. Wait until it is `inDepot`.
   - `size_not_in_contract`: the order's contract has no sous-contrat (price) for the `size` sent. Ask Mofavo to add one to the merchant's contract, or keep the current size.
   - Field errors, e.g. `Invalid field: size (must be one of small, medium, large, extra_large)`, `Invalid field: exchangeOutcome (must be happened or declined)`, `Invalid field: depotId (required when itemsAt is depot)`.
   - plus all create-order 400 errors
 
-  These refusals (finished order, merchant-app, outsourced, exchange), and `order_update_not_permitted` for an exchange after pickup, also carry the order's current `orderStatus`, e.g. `{ "ok": false, "error": "exchange_outcome_required", "orderStatus": "delivered" }`. Don't retry them.
+  These refusals (finished order, outsourced, exchange), and `order_update_not_permitted` for an exchange after pickup, also carry the order's current `orderStatus`, e.g. `{ "ok": false, "error": "exchange_outcome_required", "orderStatus": "delivered" }`. Don't retry them.
 - **401** missing/invalid auth headers/signature
 - **409** `order_busy`: the order was being changed at the same moment (e.g. a driver scanning it). Retry once after a second.
 - **500** internal error
@@ -369,7 +368,7 @@ What each case does:
 Use it when the merchant cancels an order **before the driver has collected it**.
 
 **Which orders can be cancelled:**
-- Orders created through these APIs: Create Order, or External Create Order. Orders made in the merchant app are refused: their stock goes back to the merchant only through the app's own cancel.
+- Orders created through these APIs (Create Order, External Create Order) or in the merchant app. **A merchant-app order cancelled here keeps its stock reserved:** the stock only goes back to the merchant through the app's own cancel, so release it there as well.
 - Orders still waiting for the pickup (`readyForPickUp`), or whose pickup was declined (`pickUp-declined`).
 - Orders that haven't been handed over to another delivery partner (outsourced).
 - The API key must be a delivery partner's key: Livra's. Other keys get a **403**.
@@ -429,7 +428,6 @@ Use it when the merchant cancels an order **before the driver has collected it**
 | **400** | `order_not_found` | No such order, or it isn't yours: another delivery partner's order, or an order of another merchant than `merchantId`. | Check the `orderId` and the `merchantId`. |
 | **409** | `order_already_picked_up` | The driver has already collected the parcel. The body also has the order's current `orderStatus` (e.g. `"inTransit"`). | It can't be cancelled here any more. To change an order in the network, use Change Request. |
 | **409** | `order_not_cancellable` | Not collected, but in a status this API can't cancel (e.g. `"readyForPackaging"`). The body has `orderStatus`. | Cancel it in the merchant app. |
-| **409** | `order_managed_in_merchant_app` | The order was made in the merchant app, not through these APIs. | Cancel it in the merchant app. |
 | **409** | `order_outsourced` | The order has been handed over to another delivery partner. | Contact operations. |
 | **409** | `order_busy` | The order was being changed at the same moment (e.g. the driver was scanning it). | Retry once after a second. The answer will then be `200` or `order_already_picked_up`. |
 | **401** | `Missing authentication headers` / `Invalid api key` / `Invalid signature` | Authentication failed. | Check `x-api-key` and how you sign the body. |
