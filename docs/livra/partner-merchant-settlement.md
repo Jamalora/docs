@@ -22,6 +22,15 @@ the settlement (for example `amount_mismatch`), tell us which orders you paid wi
 `"action": "flag"`. We record no payment, but our finance team sees those orders as
 **paid on Livra**, with your figures next to ours. See [section 11](#11-you-paid-without-us-flag-and-unflag).
 
+**Exchange still waiting for its return (staging only for now).** You can settle an
+exchange before its old item is back, with `"allowUnreturnedExchange": true`. See
+[section 3](#exchanges-still-waiting-for-their-return-staging-only).
+
+> **Staging only for now:** `allowUnreturnedExchange` and `settledBeforeReturn` work on
+> **staging** (`https://staging.livra.mofavo.com`) so you can test them. **In production
+> the field is ignored**: an exchange waiting for its return is still refused with
+> `400 orders_not_settleable`. We will remove this note when it is live in production.
+
 Follow the sections **in order**. Everything you need to copy-paste is here.
 
 ## Contents
@@ -107,6 +116,7 @@ That's all. **There is no `Authorization` header and no bearer token on this end
 | `employeeId` | number | yes | The employee who made the settlement (your `agentId`). Any of your employees. |
 | `dryRun` | boolean | no | `true` computes and returns everything, and records **nothing**. Default: `false`. |
 | `action` | string | no | `settle` (default: everything on this page up to section 10), `flag` or `unflag` ([section 11](#11-you-paid-without-us-flag-and-unflag)). Leave it out to settle, as before. |
+| `allowUnreturnedExchange` | boolean | no | **Staging only for now.** `true` also settles an exchange that was delivered but whose old item isn't back with the merchant yet ([section 3](#exchanges-still-waiting-for-their-return-staging-only)). Default: `false`. |
 
 - Ids and amounts must be **numbers**, not strings. `"12"` is wrong. `12` is right.
 - Extra fields you add are ignored, they don't break anything.
@@ -133,6 +143,31 @@ order never needs one.
 **Retenue à la source (3%).** Withheld on the delivered and exchanged orders' net when the
 merchant's contract says so, or, if the contract doesn't say, when the merchant has no
 matricule fiscal.
+
+### Exchanges still waiting for their return (staging only)
+
+An exchange is delivered at the customer's door, then its **old item** travels back to the
+merchant. We bill the exchange when that return completes. Until then, settling it is
+refused with `400 orders_not_settleable`.
+
+If you pay the merchant **before** the old item is back, send
+`"allowUnreturnedExchange": true`:
+
+- The exchange is priced and settled with the rest, with the exchange fee, as `"operation":
+  "exchange"` in `lines`.
+- The order is flagged **Nécessite attention** for the merchant, with the history line
+  « Commande réglée par le partenaire de livraison, mais le colis ne vous a pas encore été
+  retourné. » (your name, the date and the payment).
+- When the old item comes back to the merchant, the flag goes away by itself. **Nothing is
+  billed twice.**
+- The response lists these orders in `settledBeforeReturn` ([section 6](#6-the-success-response)).
+
+It applies only to an exchange that was **delivered** and whose old item is **in one of your
+depots**, not yet returned. Any other order that isn't settleable yet is still refused with
+`orders_not_settleable`, flag or not. Without the flag, nothing changes.
+
+On a dry run the exchange is priced in `lines` and counted in `totals`, but nothing is
+recorded or flagged, so `settledBeforeReturn` is `[]`.
 
 So:
 
@@ -302,7 +337,8 @@ recorded:
     { "orderId": 101, "operation": "delivered", "orderAmount": 100, "fee": 7, "net": 93 },
     { "orderId": 102, "operation": "exchange",  "orderAmount": 80,  "fee": 5, "net": 75 },
     { "orderId": 103, "operation": "cancelled", "orderAmount": 0,   "fee": 4, "net": -4 }
-  ]
+  ],
+  "settledBeforeReturn": []
 }
 ```
 
@@ -318,6 +354,7 @@ recorded:
 | `totals.withholding` | The retenue withheld, `0` when it doesn't apply. |
 | `totals.amount` | What the merchant was paid: `gross − fees − withholding`. |
 | `lines[]` | One line per order: its `operation`, `orderAmount`, `fee`, and `net` (what it adds to the merchant's money, before retenue). |
+| `settledBeforeReturn` | **Staging only for now.** The exchanges this call settled before their old item came back (only with `allowUnreturnedExchange: true`). Always `[]` on a dry run and on a `duplicate`. |
 
 Every response — success or failure — also carries an **`x-request-id`** header.
 **Log it.** If you ever open a support ticket, that id is the first thing we ask for.
@@ -354,7 +391,7 @@ string**, not just the HTTP status.
 | Status | `error` | Also returned | What it means | What to do |
 | --- | --- | --- | --- | --- |
 | **400** | `orders_not_found` | `orderIds` | Not your orders, or they don't exist. | Check the ids. **Don't retry.** |
-| **400** | `orders_not_settleable` | `orderIds` | Not delivered, returned or exchanged yet. | Retry once they are. |
+| **400** | `orders_not_settleable` | `orderIds` | Not delivered, returned or exchanged yet, or an exchange still waiting for its return. | Retry once they are. For an exchange waiting for its return, you can send `allowUnreturnedExchange: true` (staging only for now). |
 | **400** | `orders_of_another_merchant` | `orderIds` | These belong to a different merchant. | One call per merchant. |
 | **400** | `orders_missing_subcontract` | `orderIds` | A `medium`, `large` or `extra_large` order whose contract has no sous-contrat for that size, so we can't price it. | Contact us. Retry once the sous-contrat exists. |
 | **400** | `orders_with_multiple_open_lines` | `orderIds` | A data problem on our side for these orders. | Contact us. |
@@ -410,7 +447,7 @@ tries. Every other error gives the same answer the second time.
 | `422 amount_mismatch` | Usually a fee: we use the price **on the day each order was created**, and the sous-contrat price for sized orders. Compare your figures with our `lines`. |
 | `400 orders_missing_subcontract` | A sized order on a contract with no sous-contrat for that size. Not a code problem — contact us. |
 | `409 orders_already_settled` on a retry | The retry wasn't identical: different orders or a different amount. Send exactly the same body. |
-| `400 orders_not_settleable` | The order isn't delivered, returned or exchanged yet. Settle it later. |
+| `400 orders_not_settleable` | The order isn't delivered, returned or exchanged yet. Settle it later. For an exchange whose old item isn't back yet, see `allowUnreturnedExchange` (staging only for now). |
 | `400 invalid_payload` | Read `detail`: it names the field. Often an id sent as a string, or a repeated order id. |
 | `403 partner_scope_not_configured` | Nothing wrong with your code. Your key isn't switched on for partner routes yet — email us. |
 

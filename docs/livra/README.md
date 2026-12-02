@@ -15,7 +15,7 @@ This document describes how to call Livra integration endpoints from your app.
 - [Accept In Depot (delivery partners)](partner-accept-in-depot.md)
 - [Transfers Between Depots (delivery partners)](partner-transfers.md)
 - [Get Order (delivery partners)](partner-get-order.md)
-- [Merchant Settlement (delivery partners)](partner-merchant-settlement.md)
+- [Merchant Settlement (delivery partners)](partner-merchant-settlement.md) (new: settle an exchange before its return, staging only for now)
 - [Driver Settlement (delivery partners)](partner-driver-settlement.md)
 - [Returns (delivery partners)](partner-return.md)
 - [Delivery Round (delivery partners)](delivery-round.md): **start here** for Last Mile, Mission Status and Validation: who calls what, when
