@@ -163,7 +163,8 @@ If you pay the merchant **before** the old item is back, send
 - The response lists these orders in `settledBeforeReturn` ([section 6](#6-the-success-response)).
 
 It applies only to an exchange that was **delivered** and whose old item is **in one of your
-depots**, not yet returned. Any other order that isn't settleable yet is still refused with
+depots** or **on the road** (still with the driver after the swap, or on a transfer between
+depots), not yet returned. Any other order that isn't settleable yet is still refused with
 `orders_not_settleable`, flag or not. Without the flag, nothing changes.
 
 On a dry run the exchange is priced in `lines` and counted in `totals`, but nothing is
