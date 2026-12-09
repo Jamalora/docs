@@ -93,7 +93,9 @@ Creates a merchant with its sender and its contract and, optionally, the contrac
       "large":       { "deliveryFee": 15,   "exchangeFee": 6,    "cancellationFee": 3.0 },
       "extra_large": { "deliveryFee": 18,   "exchangeFee": 8,    "cancellationFee": 3.0 }
     }
-  }
+  },
+  "pickup": { "depotId": 12, "driverId": 345 },
+  "settlementDays": ["MONDAY", "THURSDAY"]
 }
 ```
 
@@ -107,6 +109,8 @@ Creates a merchant with its sender and its contract and, optionally, the contrac
 - `contract.sizeFees` is **optional**. Its keys can only be `medium`, `large` and `extra_large`, and you can send any of them. Each size you send needs all three fees (`deliveryFee`, `exchangeFee`, `cancellationFee`), each a non-negative number.
 - A size you leave out gets no sous-contrat: orders of that size **cannot be settled** until one is added for it. They are not billed at the base fees.
 - `contract.hasRetenue` is **optional**. It says whether the 3% retenue à la source applies to this merchant's orders: `true` it applies, `false` it does not, `null` or left out it is decided automatically (the retenue applies when the merchant has no matricule fiscal, a TRN with letters such as `1935742/N/N/M/000`). Any other value (`"yes"`, `"true"`, `1`) is refused with a **400** `Invalid field in contract: hasRetenue (must be true, false or null)` and nothing is created. [Update Merchant](partner-update-merchant.md) accepts it with the same rules.
+- `pickup` is **optional**: the depot and driver of the merchant's pickups, `{ "depotId", "driverId" }`, both required, your Mofavo ids. The depot must be yours, the driver yours and active. **Without it, the merchant's orders get no pickup mission.** Set it later with [Update Merchant](partner-update-merchant.md#set-the-pickup-of-an-existing-merchant), which you must do for merchants created before this field existed.
+- `settlementDays` is **optional**: distinct upper-case weekdays (`MONDAY` … `SUNDAY`), the days you plan to settle this merchant. Nothing is settled automatically.
 
 ### Success
 
@@ -116,6 +120,7 @@ Creates a merchant with its sender and its contract and, optionally, the contrac
 
 - **400** invalid payload: `{ "ok": false, "error": "<what is wrong>" }`, e.g. `Invalid field in contract.sizeFees: small (allowed sizes: medium, large, extra_large)`. Nothing is created.
 - **400** `merchant_cin_already_exists` / `merchant_trn_already_exists`: a merchant with this CIN or TRN already exists.
+- **400** `pickup_depot_not_found` / `pickup_driver_not_found`: the depot isn't yours, or the driver isn't yours or not active. Nothing is created.
 - **401** missing/invalid auth headers/signature
 - **500** internal error
 

@@ -4,17 +4,25 @@
 
 This page is for **delivery partners**. It explains one endpoint: `POST /update_merchant`,
 which updates a merchant you created with [Create Merchant](README.md#create-merchant):
-its information, its sender and its contract (fees, sous-contrats per size, 3% retenue).
+its information, its sender, its contract (fees, sous-contrats per size, 3% retenue), its
+pickup depot and driver, and its settlement days.
 
 You send **the same body as Create Merchant**, plus the `merchantId` Create Merchant
-returned. Each part (`merchant`, `sender`, `contract`) is optional: **only the parts you send
-are updated**, the others are not touched.
+returned. Each part (`merchant`, `sender`, `contract`, `pickup`, `settlementDays`) is
+optional: **only the parts you send are updated**, the others are not touched.
+
+> **Action needed: merchants you created before `pickup` existed.** Those merchants have
+> **no pickup depot and no pickup driver**, so **their orders get no pickup mission**. Call
+> Update Merchant once for each of them with only `merchantId` and `pickup`
+> ([example](#set-the-pickup-of-an-existing-merchant)). Their next orders then get a pickup
+> mission; orders already created are not changed.
 
 ## Contents
 
 - [1. What you need before you start](#1-what-you-need-before-you-start)
 - [2. The request](#2-the-request)
 - [3. What each part updates](#3-what-each-part-updates)
+- [Set the pickup of an existing merchant](#set-the-pickup-of-an-existing-merchant)
 - [4. How to build `x-signature`](#4-how-to-build-x-signature)
 - [5. Copy-paste example](#5-copy-paste-example)
 - [6. The success response](#6-the-success-response)
@@ -78,7 +86,9 @@ x-signature: <see section 4>
     "sizeFees": {
       "large": { "deliveryFee": 10.5, "exchangeFee": 8, "cancellationFee": 4 }
     }
-  }
+  },
+  "pickup": { "depotId": 12, "driverId": 345 },
+  "settlementDays": ["MONDAY", "THURSDAY"]
 }
 ```
 
@@ -88,8 +98,10 @@ x-signature: <see section 4>
 | `merchant` | no | The merchant's information. Same fields and rules as Create Merchant. |
 | `sender` | no | The merchant's sender. Same fields and rules as Create Merchant. |
 | `contract` | no | Your contract with the merchant. Same fields and rules as Create Merchant, plus `hasRetenue`. |
+| `pickup` | no | The depot and driver of the merchant's pickups: `{ "depotId", "driverId" }`. |
+| `settlementDays` | no | The days you settle this merchant, e.g. `["MONDAY", "THURSDAY"]`. |
 
-Send **at least one** of `merchant`, `sender` and `contract`.
+Send **at least one** of `merchant`, `sender`, `contract`, `pickup` and `settlementDays`.
 
 ## 3. What each part updates
 
@@ -128,8 +140,38 @@ you send must be complete: to change one fee, send the whole `contract` part.
 | left out | Unchanged. |
 | anything else (`"yes"`, `"true"`, `1`) | Refused with a **400**. |
 
+### `pickup`
+
+- `depotId` and `driverId` are **both required**: your Mofavo depot and driver ids, the
+  same ids as in the other partner APIs.
+- The depot must be **yours**. The driver must be **yours and active**. Otherwise:
+  `pickup_depot_not_found` / `pickup_driver_not_found`.
+- **Only new orders use it.** Each order created from now on gets a pickup mission for this
+  driver, to this depot. Orders already created keep their current pickup mission (or none).
+- It can't be removed through the API.
+
+### `settlementDays`
+
+- A list of distinct weekdays: `MONDAY`, `TUESDAY`, `WEDNESDAY`, `THURSDAY`, `FRIDAY`,
+  `SATURDAY`, `SUNDAY` (upper case).
+- `[]` clears the days.
+- It only says which days you plan to settle this merchant; nothing is settled
+  automatically.
+
 **Everything is saved together.** If one part is refused, nothing is changed, not even the
 parts that were valid.
+
+### Set the pickup of an existing merchant
+
+Send only `merchantId` and `pickup`; the merchant's information, sender and fees are not
+touched:
+
+```json
+{ "merchantId": 123, "pickup": { "depotId": 12, "driverId": 345 } }
+```
+
+Do it for **every merchant you created before `pickup` existed**: until then, their orders
+get no pickup mission. Calling it again with the same values changes nothing.
 
 ## 4. How to build `x-signature`
 
@@ -175,7 +217,11 @@ Every error is `{ "ok": false, "error": "<code or message>" }`. Nothing is chang
 | Status | `error` | What it means | What to do |
 |---|---|---|---|
 | 400 | a sentence, e.g. `Invalid field in contract: hasRetenue (must be true, false or null)` | A field is missing or wrong. Same messages as Create Merchant. | Fix the field named in the message. |
-| 400 | `Nothing to update: send at least one of merchant, sender or contract` | Only `merchantId` was sent. | Send the part you want to change. |
+| 400 | `Nothing to update: send at least one of merchant, sender, contract, pickup or settlementDays` | Only `merchantId` was sent. | Send the part you want to change. |
+| 400 | `Missing or invalid field in pickup: driverId (must be a positive integer)` (or `depotId`) | An id is missing or not a positive whole number. | Send both ids, as numbers. |
+| 400 | `Invalid field: settlementDays (must be a list of distinct weekdays: MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY)` | A day is misspelled, in lower case or repeated. | Send upper-case weekday names, each once. |
+| 400 | `pickup_depot_not_found` | No such depot, or it isn't yours. | Use one of your depot ids. |
+| 400 | `pickup_driver_not_found` | No such driver, it isn't yours, or it is not active. | Use one of your active drivers. |
 | 400 | `merchantId must be a positive integer` | `merchantId` is missing or not a number. | Send the id Create Merchant returned, as a number. |
 | 400 | `merchant_trn_already_exists` / `merchant_cin_already_exists` | Another merchant already uses this new TRN / CIN. | Check the value with the merchant. |
 | 400 | `contract_partner_mismatch` | `contract.deliveryPartnerId` is not your partner id. | Send your own partner id. |
@@ -195,4 +241,8 @@ Sending the same update twice is safe: the second call changes nothing.
 - [ ] Change a fee, then create an order: it uses the new price; an order created before
       keeps the old one.
 - [ ] Try `hasRetenue` `true`, `false`, `null`, and leave it out.
+- [ ] Set `pickup` on a merchant, create an order: it gets a pickup mission to that driver
+      and depot.
+- [ ] Set `pickup` on **every merchant you created before** (section
+      [Set the pickup of an existing merchant](#set-the-pickup-of-an-existing-merchant)).
 - [ ] Handle every error in section 7, especially the 400 messages (show them to your user).
