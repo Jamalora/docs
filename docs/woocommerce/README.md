@@ -4,20 +4,16 @@
 
 **Base URL:** `https://api.mofavo.com`
 
-**Available APIs:**
+**Available API:**
 - **Stock API** (`POST /woocommerce/stock`) - Get product stock quantities
-- **Status API** (`POST /woocommerce/status`) - Get order status and destination
-
-Both APIs use the same authentication method.
 
 ## Table of Contents
 
 1. [Quick Start](#quick-start)
 2. [Authentication](#authentication)
 3. [Stock API](#stock-api)
-4. [Status API](#status-api)
-5. [Common Error Responses](#common-error-responses)
-6. [Support](#support)
+4. [Common Error Responses](#common-error-responses)
+5. [Support](#support)
 
 ## Authentication
 
@@ -100,64 +96,9 @@ curl -X POST https://api.mofavo.com/woocommerce/stock \
   -d '{"refs": ["product-ref-1", "product-ref-2"]}'
 ```
 
-## Status API
-
-**Endpoint:** `POST /woocommerce/status`
-
-Get order status and destination information by their WooCommerce order reference codes.
-
-### Request
-
-**Note:** Replace `ref-order1` and `ref-order2` with your actual order reference codes.
-
-```json
-{
-  "refs": ["ref-order1", "ref-order2"]
-}
-```
-
-
-
-### Response
-
-```json
-{
-  "success": true,
-  "orders": [
-    {
-      "ref": "ref-order1",
-      "status": "draft",
-      "finalDestination": "address-1"
-    },
-    {
-      "ref": "ref-order2",
-      "status": "readyForPickUp",
-      "finalDestination": "address-2"
-    }
-  ]
-}
-```
-
-**Response fields:**
-- `ref` - Order's woocomerce reference
-- `status` - Current order status (e.g., "draft", "readyForPickUp", "inTransit")
-- `finalDestination` - Delivery address
-
-**Note:** Only orders that match the refs AND belong to your merchant will be returned.
-
-### Example
-
-```bash
-curl -X POST https://api.mofavo.com/woocommerce/status \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer <your-jwt-token>" \
-  -H "x-mofavo-signature: <base64-encoded-signature>" \
-  -d '{"refs": ["ref-order1", "ref-order2"]}'
-```
-
 ## Common Error Responses
 
-Both APIs return the same error responses:
+The Stock API returns these error responses:
 
 | Status | Error | Description |
 |--------|-------|-------------|
@@ -167,7 +108,7 @@ Both APIs return the same error responses:
 | 401 | `Invalid token payload` | Token missing required fields (`merchantId` or `jti`) |
 | 401 | `Token revoked or not found` | Token doesn't exist, is inactive, or revoked |
 | 401 | `Invalid signature` | Request signature doesn't match payload |
-| 404 | `Product not found` / `Order not found` | No items found matching the refs |
+| 404 | `Product not found` | No items found matching the refs |
 | 500 | `Internal server error` | Unexpected server error |
 
 **Error Response Format:**
