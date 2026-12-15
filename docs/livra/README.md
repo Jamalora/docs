@@ -190,7 +190,7 @@ Creates a merchant with its sender and its contract and, optionally, the contrac
 
 - **400** one of:
   - `merchant_not_found`
-  - `no_active_contract`
+  - `no_active_contract`: the merchant has no **active** contract with you. A **paused** contract counts as none: orders can't be created until it is reactivated
   - `sender_not_found`
   - validation errors
 - **401** missing/invalid auth headers/signature
