@@ -38,8 +38,8 @@ optional: **only the parts you send are updated**, the others are not touched.
 - The **`merchantId`** of the merchant, as Create Merchant returned it.
 
 > **You do not send your partner id to choose the merchant.** We read it from your API key.
-> You can only ever update **your own** merchants: merchants with an **active** contract
-> with you.
+> You can only ever update **your own** merchants: merchants with an **active** or a
+> **paused** contract with you (see [Paused contract](#paused-contract)).
 
 ## 2. The request
 
@@ -130,7 +130,8 @@ you send must be complete: to change one fee, send the whole `contract` part.
   the contract has no price for it yet. **A size you leave out keeps its price.**
 - **A fee change only applies to orders created from now on.** Orders created before keep
   the price they were created with. Sending the same fees again changes nothing.
-- `hasRetenue`: whether the 3% retenue à la source applies to this merchant's orders.
+- `hasRetenue`: whether the 3% retenue à la source applies to this merchant's orders. It is
+  not a fee: it can be changed on a paused contract too.
 
 | `hasRetenue` | Effect |
 |---|---|
@@ -139,6 +140,21 @@ you send must be complete: to change one fee, send the whole `contract` part.
 | `null` | Decided automatically: the retenue applies when the merchant has no matricule fiscal (a TRN with letters, such as `1935742/N/N/M/000`). |
 | left out | Unchanged. |
 | anything else (`"yes"`, `"true"`, `1`) | Refused with a **400**. |
+
+#### Paused contract
+
+A contract can be **paused** (from the Contracts page, by your admin). While it is paused:
+
+- `merchant`, `sender`, `pickup` and `settlementDays` are updated as usual.
+- **`update_merchant` never reactivates the contract.** Only your admin does, from the
+  Contracts page. The contract's status is not something this API changes.
+- **The fees are frozen.** Sending the **same** fees again is accepted and changes nothing.
+  Changing any fee (`deliveryFee`, `exchangeFee`, `cancellationFee`, or the price of a size in
+  `sizeFees`) is refused with **400** `contract_paused`, and **nothing at all is changed**,
+  not even the other parts of the same request. Reactivate the contract first, then send the
+  new fees.
+- The merchant cannot confirm new orders on a paused contract, and creating an order for it
+  with [Create Order](README.md#create-order) is refused with `no_active_contract`.
 
 ### `pickup`
 
@@ -225,9 +241,10 @@ Every error is `{ "ok": false, "error": "<code or message>" }`. Nothing is chang
 | 400 | `merchantId must be a positive integer` | `merchantId` is missing or not a number. | Send the id Create Merchant returned, as a number. |
 | 400 | `merchant_trn_already_exists` / `merchant_cin_already_exists` | Another merchant already uses this new TRN / CIN. | Check the value with the merchant. |
 | 400 | `contract_partner_mismatch` | `contract.deliveryPartnerId` is not your partner id. | Send your own partner id. |
+| 400 | `contract_paused` | The merchant's contract is paused and the `contract` part changes a fee. Nothing was changed. | Ask your admin to reactivate the contract, then send the new fees. Sending the same fees again is accepted. |
 | 401 | `Missing authentication headers` / `Invalid api key` / `Invalid signature` | Authentication failed. | Check the key, and sign the exact body you send (section 4). |
 | 403 | `partner_scope_not_configured` | This key is not linked to a delivery partner. | Use your delivery partner key, or ask `ops@mofavo.com`. |
-| 404 | `merchant_not_found` | No such merchant, or it has no active contract with you. | Check `merchantId`. |
+| 404 | `merchant_not_found` | No such merchant, or it has no active or paused contract with you. | Check `merchantId`. |
 | 500 | `internal_error` | Our side failed. Nothing was changed. | Retry later; contact us if it persists. |
 
 On staging, use your staging key and secret and `https://staging.livra.mofavo.com/update_merchant`.
@@ -241,6 +258,8 @@ Sending the same update twice is safe: the second call changes nothing.
 - [ ] Change a fee, then create an order: it uses the new price; an order created before
       keeps the old one.
 - [ ] Try `hasRetenue` `true`, `false`, `null`, and leave it out.
+- [ ] On a merchant whose contract is paused: update `pickup` (it works), send the same fees
+      (accepted), then change a fee (**400** `contract_paused`, nothing changed).
 - [ ] Set `pickup` on a merchant, create an order: it gets a pickup mission to that driver
       and depot.
 - [ ] Set `pickup` on **every merchant you created before** (section
