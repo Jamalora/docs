@@ -15,7 +15,8 @@ Dentex merchant settlement console:
 
 **We compute the money, you confirm it.** You send the amount you paid. We compute ours
 from the orders, with the same rules as the console. If the two differ, we record
-**nothing** and send you our figures line by line, so you can find the difference.
+**nothing** and send you our figures line by line, with the reason in one sentence. See
+[why the amounts differ](#why-the-amounts-differ).
 
 **Paid the merchant anyway?** If you paid a merchant on your platform after we refused
 the settlement (for example `amount_mismatch`), tell us which orders you paid with
@@ -111,6 +112,7 @@ That's all. **There is no `Authorization` header and no bearer token on this end
 | `employeeId` | number | yes | The employee who made the settlement (your `agentId`). Any of your employees. |
 | `dryRun` | boolean | no | `true` computes and returns everything, and records **nothing**. Default: `false`. |
 | `action` | string | no | `settle` (default: everything on this page up to section 10), `flag` or `unflag` ([section 11](#11-you-paid-without-us-flag-and-unflag)). Leave it out to settle, as before. |
+| `contract` | object | no | The merchant's contract as **you** have it, so we can tell you which fee differs. Same format as `contract` in Create Merchant, without `deliveryPartnerId`: the three fees are required, `hasRetenue` and `sizeFees` are optional. Only compared: never saved, never used to compute a payment. See [why the amounts differ](#why-the-amounts-differ). |
 | `allowUnreturnedExchange` | boolean | no | `true` also settles an exchange that was delivered but whose old item isn't back with the merchant yet ([section 3](#exchanges-still-waiting-for-their-return)). Default: `false`. |
 
 - Ids and amounts must be **numbers**, not strings. `"12"` is wrong. `12` is right.
@@ -171,8 +173,9 @@ So:
 amount = gross − fees − retenue
 ```
 
-Not sure? Send the request with `"dryRun": true` first. You get our exact figures, and
-nothing is recorded.
+**Before you pay**, send the request with `"dryRun": true`. You get our exact figures, and
+nothing is recorded. You don't need the right `amount` for that: if yours is wrong, the dry run
+answers `422 amount_mismatch` with our figures and [why they differ](#why-the-amounts-differ).
 
 ## 4. How to build `x-signature`
 
@@ -329,10 +332,17 @@ recorded:
   "merchantId": 12,
   "method": "BANK_WIRE",
   "totals": { "gross": 180, "fees": 16, "withholdingBase": 164, "withholding": 4.92, "amount": 159.08 },
+  "contracts": [
+    { "contractId": 31, "deliveryFee": 7, "exchangeFee": 5, "cancellationFee": 4, "hasRetenue": true,
+      "sizeFees": { "large": { "deliveryFee": 12, "exchangeFee": 10, "cancellationFee": 4 } } }
+  ],
   "lines": [
-    { "orderId": 101, "operation": "delivered", "orderAmount": 100, "fee": 7, "net": 93 },
-    { "orderId": 102, "operation": "exchange",  "orderAmount": 80,  "fee": 5, "net": 75 },
-    { "orderId": 103, "operation": "cancelled", "orderAmount": 0,   "fee": 4, "net": -4 }
+    { "orderId": 101, "operation": "delivered", "orderAmount": 100, "fee": 7, "net": 93,
+      "contractId": 31, "size": "small", "feeSource": "contract", "feeSince": "2026-03-01T09:00:00.000Z" },
+    { "orderId": 102, "operation": "exchange", "orderAmount": 80, "fee": 5, "net": 75,
+      "contractId": 31, "size": "small", "feeSource": "contract", "feeSince": "2026-03-01T09:00:00.000Z" },
+    { "orderId": 103, "operation": "cancelled", "orderAmount": 0, "fee": 4, "net": -4,
+      "contractId": 31, "size": "small", "feeSource": "contract", "feeSince": "2026-03-01T09:00:00.000Z" }
   ],
   "settledBeforeReturn": []
 }
@@ -349,7 +359,10 @@ recorded:
 | `totals.withholdingBase` | What the 3% retenue is computed on: the sum of `net` over the lines whose contract withholds, **cancelled lines included**, so a return's fee lowers it (example: 93 + 75 − 4 = 164; 3% = 4.92). |
 | `totals.withholding` | The retenue withheld, `0` when it doesn't apply. |
 | `totals.amount` | What the merchant was paid: `gross − fees − withholding`. |
+| `contracts[]` | The fees and retenue of the merchant's contract **today**. One entry, unless the orders are on several contracts of the merchant. |
 | `lines[]` | One line per order: its `operation`, `orderAmount`, `fee`, and `net` (what it adds to the merchant's money, before retenue). |
+| `lines[].feeSource` | Where the `fee` comes from: `contract` (the current main fees), `feeVersion` (older main fees, in force when the order was created) or `subcontract` (the price of the parcel's `size`). |
+| `lines[].feeSince` | The date that price started, `null` if unknown. |
 | `settledBeforeReturn` | The exchanges this call settled before their old item came back (only with `allowUnreturnedExchange: true`). Always `[]` on a dry run and on a `duplicate`. |
 
 Every response — success or failure — also carries an **`x-request-id`** header.
@@ -392,7 +405,57 @@ string**, not just the HTTP status.
 | **400** | `orders_missing_subcontract` | `orderIds` | A `medium`, `large` or `extra_large` order whose contract has no sous-contrat for that size, so we can't price it. | Contact us. Retry once the sous-contrat exists. |
 | **400** | `orders_with_multiple_open_lines` | `orderIds` | A data problem on our side for these orders. | Contact us. |
 | **409** | `orders_already_settled` | `orderIds`, `paymentIds` | Already paid in **another** settlement. `paymentIds` can be empty for orders settled long ago, before payment ids existed. | **Don't retry.** Reconcile with `paymentIds`. |
-| **422** | `amount_mismatch` | `totals`, `lines` (ours) | Our computation differs from your `amount`. **Nothing was recorded.** | Compare line by line, then send the corrected settlement. If you pay the merchant your amount anyway, **flag** the orders ([section 11](#11-you-paid-without-us-flag-and-unflag)). |
+| **422** | `amount_mismatch` | `mismatch`, `totals`, `contracts`, `lines` (ours) | Our computation differs from your `amount`. **Nothing was recorded.** | Read `mismatch`: it says [why the amounts differ](#why-the-amounts-differ). Then send the corrected settlement. If you pay the merchant your amount anyway, **flag** the orders ([section 11](#11-you-paid-without-us-flag-and-unflag)). |
+
+### Why the amounts differ
+
+Every `422 amount_mismatch` carries `mismatch`:
+
+```json
+{
+  "ok": false,
+  "error": "amount_mismatch",
+  "mismatch": {
+    "difference": 4.37,
+    "causes": [
+      {
+        "cause": "older_fee_version",
+        "explanation": "9 orders use the old return fee: 2.00, not 1.50.",
+        "orderIds": [5376230, 5443667, 5482025, 5516387, 5516520, 5539912, 5540511, 5551582, 5570450]
+      }
+    ],
+    "contractDifferences": []
+  },
+  "totals": { … }, "contracts": [ … ], "lines": [ … ]
+}
+```
+
+| `cause` | Meaning | Example of `explanation` |
+| --- | --- | --- |
+| `contract_different` | Your contract has another fee than ours. Only when you send `contract`. | `Return fee: yours 1.50, ours 2.00.` |
+| `older_fee_version` | You used today's fee, but the order keeps the fee of the day it was created. | `9 orders use the old return fee: 2.00, not 1.50.` |
+| `order_size` | You billed a bigger parcel at the small price. | `2 orders are large: fee 15.00, not 8.00.` |
+| `retenue` | The 3% is applied on one side only. | `You took off the 3%, but this contract has no retenue.` |
+| `unknown` | None of these gives your amount. | `Cause not found. Compare your fees with our lines.` |
+
+- `difference` is your amount minus ours.
+- `causes` lists each single mistake that gives **exactly** your amount, with the orders it
+  touches. Several can fit; two different mistakes in one payment give `unknown`. Read
+  `cause` in your code and show `explanation` to people: its wording can change.
+- `contractDifferences` lists every fee that is not the same in your `contract` and ours, even
+  one this payment doesn't use: `{ "contractId", "size", "field", "yours", "ours" }`. `size` is
+  `small` for the main fees; `null` in `yours` or `ours` means that side has no price for that
+  size. It is `[]` when you don't send `contract`.
+
+**Send your `contract`** in the request, and we can find more causes:
+
+```json
+"contract": {
+  "deliveryFee": 8, "exchangeFee": 8, "cancellationFee": 1.5,
+  "hasRetenue": true,
+  "sizeFees": { "large": { "deliveryFee": 15, "exchangeFee": 15, "cancellationFee": 1.5 } }
+}
+```
 
 ### Busy, or our side
 
@@ -424,7 +487,7 @@ tries. Every other error gives the same answer the second time.
 ## 9. Checklist before you go live
 
 - [ ] You tested on **staging** first.
-- [ ] You call with `"dryRun": true` before paying, and check `totals.amount`.
+- [ ] You call with `"dryRun": true` and your `contract` before paying, and pay `totals.amount`.
 - [ ] After paying, you send the **same body** with `"dryRun": false` and the amount paid.
 - [ ] You **store `paymentId`** with your transaction.
 - [ ] The signature is computed over the **exact body string** you send.
@@ -440,7 +503,7 @@ tries. Every other error gives the same answer the second time.
 | Symptom | Almost always the cause |
 | --- | --- |
 | `401 Invalid signature` on every call | Your HTTP library re-serialized the body after you signed it. Send the raw string. In Python use `data=`, not `json=`. |
-| `422 amount_mismatch` | Usually a fee: we use the price **on the day each order was created**, and the sous-contrat price for sized orders. Compare your figures with our `lines`. |
+| `422 amount_mismatch` | Usually a fee: we use the price **on the day each order was created**, and the sous-contrat price for sized orders. Read `mismatch.causes`: it names the cause. |
 | `400 orders_missing_subcontract` | A sized order on a contract with no sous-contrat for that size. Not a code problem — contact us. |
 | `409 orders_already_settled` on a retry | The retry wasn't identical: different orders or a different amount. Send exactly the same body. |
 | `400 orders_not_settleable` | The order isn't delivered, returned or exchanged yet. Settle it later. For an exchange whose old item isn't back yet, see `allowUnreturnedExchange`. |
